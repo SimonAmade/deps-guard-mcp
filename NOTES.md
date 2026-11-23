@@ -1,0 +1,65 @@
+# Journal de bord — deps-guard-mcp
+
+Format : ce qu'on a demandé, ce qui s'est passé, ce qu'on a corrigé, et ce que ça enseigne.
+Outil : Claude Code (Opus 5.5), piloté depuis l'app desktop.
+
+---
+
+## 2026-11-23 — Jour 1
+
+### Démarrage
+- **Demande :** démarrer le projet 3 du plan portfolio : un serveur MCP qui détecte les dépendances hallucinées.
+- **Temps :** environ 10 min entre la décision et le premier fichier.
+
+### 🟠 Le SDK avait changé (connaissance obsolète du modèle)
+- L'agent comptait utiliser `@modelcontextprotocol/sdk` (v1), la forme qu'il connaissait.
+- `npm view` a montré `@modelcontextprotocol/server` 2.4.0 : le SDK est passé en v2 et a été découpé en plusieurs paquets.
+- **Vérification avant de l'adopter :** même dépôt GitHub (`modelcontextprotocol/typescript-sdk`), mêmes mainteneurs. C'est exactement le contrôle que l'outil automatise.
+- **Leçon :** les connaissances d'un modèle ont une date. Règle n°1 du `CLAUDE.md` : vérifier sur le registre avant de coder.
+
+### 🟠 L'API v2 diffère de la v1
+- En lisant les `.d.ts` installés : `inputSchema` attend `z.object({...})` (la forme v1 avec un objet brut est `@deprecated`), et le démarrage passe par `serveStdio(factory)` au lieu de `new StdioServerTransport()` + `connect()`.
+- Du code écrit de mémoire aurait compilé avec des avertissements de dépréciation, ou pas du tout.
+
+### 🟢 Tester les API à la main avant de coder
+- `curl` sur npm, PyPI et OSV avec un paquet connu, un absent et un vulnérable.
+- **Piège trouvé :** OSV renvoie `{}` quand il n'y a aucune vulnérabilité, sans `vulns: []`. Un `res.vulns.length` naïf plante sur chaque paquet sain.
+- Une minute de test a évité un bug qu'aucun test unitaire n'aurait vu, puisque les faux fixtures auraient reproduit la même supposition.
+
+### Décisions de conception
+- **404 ≠ panne.** Seul un 404 donne `not_found` ; un timeout ou une erreur 500 donnent `unknown`. Un outil de sécurité qui crie au loup finit désactivé.
+- **`fetch` injecté partout**, pour des tests sans réseau.
+- **Pause pédagogique :** une page explicative interactive a été générée pour comprendre le projet avant de continuer (simulateur, quiz d'entretien).
+
+### Implémentation
+- Le `CLAUDE.md` a été écrit **avant** le code : il fixe 7 règles, chacune née d'un problème réel de la journée.
+- Premier typecheck propre du premier coup, 38 tests verts du premier coup. **Ce n'était pas une bonne nouvelle**, voir plus bas.
+
+### 🔴 Des tests verts qui figeaient un bug
+- L'agent a écrit la distance de Levenshtein classique, et des tests qui affirmaient `axois` → `axios` = 2.
+- Avec un seuil de 1 pour les noms courts, **l'inversion de deux lettres, la faute de frappe la plus courante, n'était jamais détectée**.
+- Repéré en relisant les tests, pas en les lançant. Corrigé avec la distance de Damerau (inversion = 1).
+- **Leçon :** des tests écrits par le même agent que le code reprennent ses hypothèses. Il faut relire les valeurs attendues, pas seulement regarder si c'est vert.
+
+### 🔴 Le test en conditions réelles a trouvé deux défauts
+Lancé sur un vrai `package.json`, un vrai `requirements.txt`, et sur le projet lui-même :
+1. **Faux positif sur notre propre dépendance :** `@modelcontextprotocol/server` signalé comme typosquat de `semver` (`server` / `semver` = 1 lettre). Pour les paquets avec un scope, on ne compare plus que la copie exacte (`@evil/lodash`).
+2. **Doublons :** `requests@2.19.0` affichait 10 alertes pour 5 CVE, parce qu'OSV renvoie la même faille sous un identifiant GitHub et un identifiant Python. Regroupement par alias, sévérité maximale conservée.
+- Les deux ont un test de non-régression (41 tests).
+
+### 🟢 Ce que la réalité a confirmé
+- `axois` est un **vrai paquet malveillant** sur npm (`MAL-2025-15245`), aujourd'hui remplacé par npm par un paquet vide `0.0.1-security`. L'outil le détecte deux fois : par OSV et par le typosquat.
+- `huggingface-cli`, le cas célèbre de 2024, **n'existe plus sur PyPI** : `not_found`.
+- Test du protocole MCP en vrai (JSON-RPC sur stdio) : connexion, liste des 2 outils, appel, rejet propre d'une entrée invalide par la validation zod.
+
+### Temps
+- De la décision au serveur MCP fonctionnel et testé : une session d'environ 1 h 30, pause explicative comprise.
+- Estimation à la main, sur une stack TypeScript/MCP nouvelle : 2 à 3 jours (découverte du SDK, des trois API, de leurs pièges).
+
+---
+
+## À faire
+- [ ] Créer le dépôt GitHub et pousser (installer `gh` ou passer par le site)
+- [ ] Vérifier que la CI passe sur GitHub (matrice Node 20/22/24)
+- [ ] Brancher le serveur sur Claude Code et lui faire vérifier un vrai projet : noter s'il appelle l'outil spontanément
+- [ ] Lire les lockfiles pour vérifier la version réellement installée
