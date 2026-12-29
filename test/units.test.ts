@@ -12,6 +12,8 @@ describe("resolveVersion", () => {
     ["1.x", { kind: "range-lower-bound", version: "1.0.0" }],
     [">=1.2 <2", { kind: "range-lower-bound", version: "1.2.0" }],
     ["*", { kind: "latest" }],
+    ["<5", { kind: "latest", unresolved: true }],
+    ["next", { kind: "latest", unresolved: true }],
     [undefined, { kind: "latest" }],
   ])("npm %s", (spec, expected) => expect(resolveVersion("npm", spec)).toEqual(expected));
 
@@ -26,6 +28,13 @@ describe("resolveVersion", () => {
     ["~=1.4", { kind: "range-lower-bound", version: "1.4" }],
     ["==1.4.*", { kind: "range-lower-bound", version: "1.4" }],
     ["", { kind: "latest" }],
+    // What agents actually send to check_package (seen in real sessions, 2026-12-29)
+    ["2.19.0", { kind: "pinned", version: "2.19.0" }],
+    ["v2.19.0", { kind: "pinned", version: "2.19.0" }],
+    ["2.19.*", { kind: "range-lower-bound", version: "2.19" }],
+    ["^2.19", { kind: "range-lower-bound", version: "2.19" }],
+    ["<3", { kind: "latest", unresolved: true }],
+    ["!=2.0", { kind: "latest", unresolved: true }],
   ])("PyPI %s", (spec, expected) => expect(resolveVersion("PyPI", spec)).toEqual(expected));
 });
 
@@ -56,6 +65,9 @@ describe("versionExists", () => {
     ["==2.1.0+cu118", true],
     ["==2.0.post1", true], // form we do not compare: no conclusion
     ["==99.1", false],
+    ["2.19.0", true],
+    ["99.1", false],
+    ["<3", true],
     ["~=2.19", true],
     [">=99", false],
   ])("PyPI %s → %s", (spec, expected) => expect(exists("PyPI", spec, pypi)).toBe(expected));

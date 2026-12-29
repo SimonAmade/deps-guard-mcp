@@ -60,9 +60,21 @@ node dist/cli.js package.json requirements.txt
 ```
 This repository's own CI runs it on its own `package.json`.
 
+## Do agents actually call it?
+
+Tried on 2026-12-29 with fresh Claude Code sessions given ordinary tasks that never mention the tool (small sample, installs blocked):
+
+| | Called it unprompted, before any install |
+|---|---|
+| Claude Opus 5.6 | 8 of 8 sessions |
+| Claude Haiku 5.5 | 4 of 5 sessions |
+
+Without the tool, Opus was already wary of the traps but could not confirm that a package did not exist, and Haiku tried to install the invented package in 2 of 4 sessions. `npm view` was blocked too, which put those sessions at a disadvantage.
+
 ## Known limitations
 
 - **Ranges are checked at their lower bound.** `^4.17.15` is checked as `4.17.15`; the installed version may be newer and already patched. Reading lockfiles would fix this.
+- **Specs without a lower bound** (`<5`, `next`) cannot be resolved: the latest version is checked instead, and the report says so.
 - **Version existence** is not judged for `||` alternatives, upper-bound-only ranges (`<5`), or PyPI post/dev releases: no conclusion rather than a false alarm.
 - **PyPI has no download counts** in its JSON API, so popularity there relies on age and release count only.
 - **Typosquat detection uses a short hand-picked list** of popular packages. It trades recall for few false positives.
@@ -77,6 +89,7 @@ This project was built by piloting Claude Code (Opus 5.5, then Opus 5.6). The ag
 - **Live API probes caught what mocks would not.** OSV returns `{}` (not `vulns: []`) for clean packages.
 - **Tests encoded the bug instead of catching it.** The first edit-distance tests asserted that `axois` → `axios` was distance 2, so the most common typo was never flagged. Fixed with Damerau distance.
 - **A review found the tool missing its own target.** `express@99.0.0` came back `ok`: OSV has nothing to say about a version that was never published. Invented versions are now reported as `not_found`.
+- **Real agents found a false "ok".** They send `2.19.0` for a PyPI package, not `==2.19.0`; the tool silently checked the latest version instead. Bare versions are now read as exact.
 - **Dogfooding found a false positive.** Running the tool on its own `package.json` flagged `@modelcontextprotocol/server` as a typosquat of `semver`.
 
 ## Development

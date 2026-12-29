@@ -3,7 +3,8 @@ import type { Ecosystem } from "./types.js";
 export type VersionResolution =
   | { kind: "pinned"; version: string }
   | { kind: "range-lower-bound"; version: string }
-  | { kind: "latest" }
+  /** `unresolved`: a version was asked for, but it has no lower bound we can read ("<5", "next"). */
+  | { kind: "latest"; unresolved?: true }
   /** Not a registry dependency (git URL, local path, workspace...). Not checkable. */
   | { kind: "non-registry"; reason: string };
 
@@ -86,16 +87,17 @@ function resolveNpm(s: string): VersionResolution {
   }
   // First version-looking token of the range: "^1.2.3", ">=1.2 <2", "1.x", "~2"
   const m = s.match(/(\d+)(?:\.(\d+|x|X|\*))?(?:\.(\d+|x|X|\*))?(-[0-9A-Za-z.-]+)?/);
-  if (!m) return { kind: "latest" };
+  if (!m || s.startsWith("<")) return { kind: "latest", unresolved: true };
   const part = (p: string | undefined) => (p === undefined || /^[xX*]$/.test(p) ? "0" : p);
   return { kind: "range-lower-bound", version: `${m[1]}.${part(m[2])}.${part(m[3])}${m[4] ?? ""}` };
 }
 
 function resolvePypi(s: string): VersionResolution {
-  const exact = s.match(/^===?\s*([0-9][0-9A-Za-z.+!-]*)$/);
+  // A bare "2.19.0" is not valid in requirements.txt, but it is what an agent passes to check_package.
+  const exact = s.match(/^(?:===?)?\s*v?([0-9][0-9A-Za-z.+!-]*)$/);
   if (exact?.[1] && !exact[1].includes("*")) return { kind: "pinned", version: exact[1] };
-  // Lower bound of ">=1.2,<2", "~=2.1", "==1.4.*", ">1.0"
-  const m = s.match(/(?:>=|~=|==|>)\s*([0-9][0-9A-Za-z.!]*)/);
-  if (!m?.[1]) return { kind: "latest" };
+  // Lower bound of ">=1.2,<2", "~=2.1", "==1.4.*", ">1.0", and of Poetry's "^1.2", "~1.2", "1.4.*"
+  const m = s.match(/(?:>=|~=|==|>)\s*v?([0-9][0-9A-Za-z.!]*)/) ?? s.match(/^[\^~]?\s*v?([0-9][0-9A-Za-z.!]*)/);
+  if (!m?.[1]) return { kind: "latest", unresolved: true };
   return { kind: "range-lower-bound", version: m[1].replace(/\.\*$/, "").replace(/\.$/, "") };
 }

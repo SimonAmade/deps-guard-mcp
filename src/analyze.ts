@@ -109,6 +109,15 @@ export async function analyzePackage(q: PackageQuery, deps: AnalyzeDeps): Promis
     );
   }
 
+  if (resolution.kind === "latest" && resolution.unresolved) {
+    add(
+      "version_not_checked",
+      "low",
+      `Requested version "${q.versionSpec}" could not be resolved: ` +
+        `the result below is for the latest version${info.latestVersion ? ` (${info.latestVersion})` : ""}, not for yours.`,
+    );
+  }
+
   // 3. Known vulnerabilities / malicious reports (OSV)
   const version = resolution.kind === "latest" ? info.latestVersion : resolution.version;
   if (version) {

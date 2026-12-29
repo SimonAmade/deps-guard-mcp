@@ -66,6 +66,26 @@ describe("analyzePackage", () => {
     expect(r.signals[0]?.message).toContain("latest is 5.1.0");
   });
 
+  it("checks a bare PyPI version instead of silently answering for the latest one", async () => {
+    const fetchFn = fakeFetch({
+      [PYPI("requests")]: { body: pypiDoc(now, { name: "requests", ageDays: 5000, versions: ["2.19.0", "2.34.2"] }) },
+      "osv:PyPI:requests@2.19.0": { body: { vulns: [{ id: "PYSEC-2018-28", summary: "Leaks credentials", database_specific: { severity: "HIGH" } }] } },
+    });
+    const r = await analyzePackage({ ecosystem: "PyPI", name: "requests", versionSpec: "2.19.0" }, { fetchFn, now });
+    expect(r.versionChecked).toBe("2.19.0");
+    expect(r.verdict).toBe("vulnerable");
+  });
+
+  it("says so when the requested version could not be checked", async () => {
+    const fetchFn = fakeFetch({
+      [PYPI("numpy")]: { body: pypiDoc(now, { name: "numpy", ageDays: 5000, versions: ["1.26.4", "2.4.0"] }) },
+    });
+    const r = await analyzePackage({ ecosystem: "PyPI", name: "numpy", versionSpec: "<2" }, { fetchFn, now });
+    expect(r.verdict).toBe("warning");
+    expect(r.signals.map((s) => s.code)).toEqual(["version_not_checked"]);
+    expect(r.signals[0]?.message).toContain("2.4.0");
+  });
+
   it("still reports a pulled malicious version as malicious", async () => {
     const fetchFn = fakeFetch({
       [NPM + "evil-pkg"]: { body: npmDoc(now, { name: "evil-pkg", ageDays: 400, versions: ["1.0.0"] }) },

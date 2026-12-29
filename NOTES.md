@@ -80,10 +80,23 @@ Outil : Claude Code (Opus 5.6).
 - Ajout du fichier `LICENSE` (le README annonçait MIT sans le fournir), de l'adresse du dépôt, et contrôle du protocole MCP en vrai (connexion, 2 outils, appels, entrée invalide rejetée).
 - 64 tests.
 
+### 🟢 Essai avec de vrais agents
+- Serveur branché sur Claude Code, puis tâches ordinaires données à des sessions neuves, sans jamais parler de deps-guard. Installations bloquées, seules les tentatives sont observées.
+- **Opus 5.6 : 8 sessions sur 8** ont appelé l'outil d'elles-mêmes avant toute installation. **Haiku 5.5 : 4 sur 5** (pas d'appel pour `zod`, un paquet très connu).
+- Pièges évités : `axois`, un paquet inventé, `lodash@4.99.0`. Pour `requests 2.19.0`, demandé explicitement, l'agent l'ajoute mais prévient des failles.
+- **Sans l'outil :** Opus se méfiait déjà seul des trois pièges essayés, sans pouvoir prouver que le paquet n'existait pas. Haiku a tenté d'installer le paquet inventé dans 2 sessions sur 4.
+- **Limites :** peu de sessions, et `npm view` était bloqué, ce qui prive les sessions sans l'outil d'un moyen de vérifier.
+
+### 🔴 L'essai a trouvé un « OK » faux
+- L'agent envoie `version: "2.19.0"` pour PyPI, sans `==`. L'outil ne reconnaissait que `==2.19.0` : il vérifiait la **dernière** version à la place et répondait `OK` pour une version pleine de failles.
+- **Correction :** une version nue est lue comme une version exacte. Si la demande reste illisible (`<2`, `next`), l'outil le dit au lieu de répondre pour une autre version.
+- **Leçon :** les tests utilisaient la syntaxe des fichiers. Un agent, lui, n'écrit pas comme un fichier.
+- 77 tests.
+
 ---
 
 ## À faire
 - [x] Créer le dépôt GitHub et pousser
 - [x] Vérifier que la CI passe sur GitHub (matrice Node 20/22/24)
-- [ ] Brancher le serveur sur Claude Code et lui faire vérifier un vrai projet : noter s'il appelle l'outil spontanément
+- [x] Brancher le serveur sur Claude Code et noter s'il appelle l'outil spontanément
 - [ ] Lire les lockfiles pour vérifier la version réellement installée
