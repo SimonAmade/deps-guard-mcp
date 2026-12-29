@@ -4,7 +4,7 @@ An MCP server that stops AI coding agents from installing packages that **don't 
 
 ## The problem
 
-Language models regularly recommend package names that do not exist. Attackers watch for those names, register them, and wait for someone to run `npm install` ("slopsquatting"). Typosquats (`axois` for `axios`) and plain old CVEs complete the picture.
+Language models regularly recommend package names, and versions, that do not exist. Attackers watch for those names, register them, and wait for someone to run `npm install` ("slopsquatting"). Typosquats (`axois` for `axios`) and plain old CVEs complete the picture.
 
 `deps-guard` gives the agent a way to check before it installs anything.
 
@@ -12,17 +12,19 @@ Language models regularly recommend package names that do not exist. Attackers w
 [MALICIOUS] npm:axois@0.0.1-security (latest) — DO NOT INSTALL. Known malicious package.
   - (critical) MAL-2025-15245: reported as a malicious package. Malicious code in axois (npm)
   - (high) Name is 1 edit(s) away from the popular package "axios".
-[NOT_FOUND] npm:express-jwt-validator-pro-xyz — DO NOT INSTALL. Package does not exist (likely hallucinated).
+[NOT_FOUND] npm:express-jwt-validator-pro-xyz — DO NOT INSTALL. Package or version does not exist (likely hallucinated).
+[NOT_FOUND] npm:express@99.0.0 (pinned) — DO NOT INSTALL. Package or version does not exist (likely hallucinated).
+  - (critical) No published version of "express" matches "99.0.0" (latest is 5.3.0). The version may be hallucinated.
 [VULNERABLE] PyPI:requests@2.19.0 (pinned) — Use a patched version.
   - (high) GHSA-x84v-xcm2-53pg / PYSEC-2018-28 / CVE-2018-18074: Insufficiently Protected Credentials in Requests
 ```
-*(real output, 2026-11-23)*
+*(real output, 2026-12-29, shortened)*
 
 ## What it checks
 
 | Source | Signal |
 |---|---|
-| npm registry / PyPI JSON API | Package exists? Age, number of versions, source repository, deprecation, yanked versions |
+| npm registry / PyPI JSON API | Package exists? Requested version published? Age, number of versions, source repository, deprecation, yanked versions |
 | npm downloads API | Weekly downloads |
 | Local list of popular packages | Typosquatting: edit distance (adjacent swaps count as 1), scoped copies (`@evil/lodash`) |
 | [OSV.dev](https://osv.dev) | Known vulnerabilities (deduplicated across GHSA/PYSEC/CVE) and **known malicious packages** (`MAL-*`) |
@@ -34,7 +36,7 @@ No API key needed.
 ## Use it
 
 ```bash
-git clone <this repo> && cd deps-guard-mcp
+git clone https://github.com/SimonAmade/deps-guard-mcp.git && cd deps-guard-mcp
 npm ci && npm run build
 ```
 
@@ -61,6 +63,7 @@ This repository's own CI runs it on its own `package.json`.
 ## Known limitations
 
 - **Ranges are checked at their lower bound.** `^4.17.15` is checked as `4.17.15`; the installed version may be newer and already patched. Reading lockfiles would fix this.
+- **Version existence** is not judged for `||` alternatives, upper-bound-only ranges (`<5`), or PyPI post/dev releases: no conclusion rather than a false alarm.
 - **PyPI has no download counts** in its JSON API, so popularity there relies on age and release count only.
 - **Typosquat detection uses a short hand-picked list** of popular packages. It trades recall for few false positives.
 - **Private registries** are not supported: a private package will show as `not_found`.
@@ -68,11 +71,12 @@ This repository's own CI runs it on its own `package.json`.
 
 ## Built with AI
 
-This project was built by piloting Claude Code (Opus 5.5). The agent instructions are in [`CLAUDE.md`](CLAUDE.md); the full log of what worked and what broke is in [`NOTES.md`](NOTES.md) (in French). Highlights:
+This project was built by piloting Claude Code (Opus 5.5, then Opus 5.6). The agent instructions are in [`CLAUDE.md`](CLAUDE.md); the full log of what worked and what broke is in [`NOTES.md`](NOTES.md) (in French). Highlights:
 
 - **The agent's knowledge was out of date.** It planned to use the v1 MCP SDK; checking npm showed v2 had shipped with a different package layout and API. Rule added: verify every API against the registry or the installed `.d.ts` before writing code.
 - **Live API probes caught what mocks would not.** OSV returns `{}` (not `vulns: []`) for clean packages.
 - **Tests encoded the bug instead of catching it.** The first edit-distance tests asserted that `axois` → `axios` was distance 2, so the most common typo was never flagged. Fixed with Damerau distance.
+- **A review found the tool missing its own target.** `express@99.0.0` came back `ok`: OSV has nothing to say about a version that was never published. Invented versions are now reported as `not_found`.
 - **Dogfooding found a false positive.** Running the tool on its own `package.json` flagged `@modelcontextprotocol/server` as a typosquat of `semver`.
 
 ## Development
@@ -83,4 +87,4 @@ npm run typecheck
 npm run build
 ```
 
-MIT License.
+[MIT License](LICENSE).

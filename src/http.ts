@@ -1,7 +1,7 @@
 import type { FetchFn } from "./types.js";
 
 const TIMEOUT_MS = 15_000;
-const USER_AGENT = "deps-guard-mcp (+https://github.com/)";
+const USER_AGENT = "deps-guard-mcp (+https://github.com/SimonAmade/deps-guard-mcp)";
 
 export class HttpError extends Error {
   constructor(

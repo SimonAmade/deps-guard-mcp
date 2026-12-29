@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parsePackageJson, parseRequirements, detectEcosystem, ManifestError } from "../src/manifest.js";
 import { editDistance, findTyposquat } from "../src/typosquat.js";
 import { groupVulns } from "../src/osv.js";
-import { resolveVersion } from "../src/version.js";
+import { normalizePypiVersion, resolveVersion, versionExists } from "../src/version.js";
 
 describe("resolveVersion", () => {
   it.each([
@@ -27,6 +27,49 @@ describe("resolveVersion", () => {
     ["==1.4.*", { kind: "range-lower-bound", version: "1.4" }],
     ["", { kind: "latest" }],
   ])("PyPI %s", (spec, expected) => expect(resolveVersion("PyPI", spec)).toEqual(expected));
+});
+
+describe("versionExists", () => {
+  const exists = (eco: "npm" | "PyPI", spec: string, published: string[]) =>
+    versionExists(eco, spec, resolveVersion(eco, spec), published);
+  const npm = ["4.21.2", "5.0.0-beta.1", "5.1.0"];
+  const pypi = ["1.0b1", "2.0", "2.19.0", "2.1.0"];
+
+  it.each([
+    ["5.1.0", true],
+    ["5.0.0-beta.1", true],
+    ["5.1.0+build.7", true],
+    ["99.0.0", false],
+    ["5.1.1", false],
+    ["^5.0.0", true], // 5.0.0 itself is not published, 5.1.0 satisfies it
+    ["^99.0.0", false],
+    [">=6", false],
+    ["<6", true],
+    ["^99 || ^4", true],
+    ["*", true],
+  ])("npm %s → %s", (spec, expected) => expect(exists("npm", spec, npm)).toBe(expected));
+
+  it.each([
+    ["==2.0.0", true],
+    ["==2.1", true],
+    ["==1.0-beta.1", true],
+    ["==2.1.0+cu118", true],
+    ["==2.0.post1", true], // form we do not compare: no conclusion
+    ["==99.1", false],
+    ["~=2.19", true],
+    [">=99", false],
+  ])("PyPI %s → %s", (spec, expected) => expect(exists("PyPI", spec, pypi)).toBe(expected));
+
+  it("draws no conclusion when the registry lists no version", () => {
+    expect(exists("npm", "1.0.0", [])).toBe(true);
+  });
+
+  it("normalizes PEP 440 spellings", () => {
+    expect(normalizePypiVersion("2.0.0")).toBe("2");
+    expect(normalizePypiVersion("v1.0-RC.1")).toBe("1rc1");
+    expect(normalizePypiVersion("10.0")).toBe("10");
+    expect(normalizePypiVersion("1!2.0")).toBeNull();
+  });
 });
 
 describe("typosquat", () => {

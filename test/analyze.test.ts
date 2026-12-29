@@ -55,6 +55,27 @@ describe("analyzePackage", () => {
     expect(r.signals[0]?.message).toContain("CVE-2021-23337");
   });
 
+  it("flags a version that was never published, even when OSV calls it clean", async () => {
+    const fetchFn = fakeFetch({
+      [NPM + "express"]: { body: npmDoc(now, { name: "express", ageDays: 5000, versions: ["4.21.2", "5.1.0"] }) },
+      [DL + "express"]: { body: { downloads: 209_772_988 } },
+    });
+    const r = await analyzePackage({ ecosystem: "npm", name: "express", versionSpec: "99.0.0" }, { fetchFn, now });
+    expect(r.verdict).toBe("not_found");
+    expect(r.signals[0]).toMatchObject({ code: "version_not_found", severity: "critical" });
+    expect(r.signals[0]?.message).toContain("latest is 5.1.0");
+  });
+
+  it("still reports a pulled malicious version as malicious", async () => {
+    const fetchFn = fakeFetch({
+      [NPM + "evil-pkg"]: { body: npmDoc(now, { name: "evil-pkg", ageDays: 400, versions: ["1.0.0"] }) },
+      [DL + "evil-pkg"]: { body: { downloads: 5000 } },
+      "osv:npm:evil-pkg@1.0.1": { body: { vulns: [{ id: "MAL-2026-1", summary: "Malicious code in evil-pkg" }] } },
+    });
+    const r = await analyzePackage({ ecosystem: "npm", name: "evil-pkg", versionSpec: "1.0.1" }, { fetchFn, now });
+    expect(r.verdict).toBe("malicious");
+  });
+
   it("puts a known malicious package above everything else", async () => {
     const fetchFn = fakeFetch({
       [NPM + "evil-pkg"]: { body: npmDoc(now, { name: "evil-pkg", ageDays: 400, versions: ["1.0.0"] }) },

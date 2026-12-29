@@ -18,7 +18,7 @@ export function createServer(fetchFn: FetchFn = fetch): McpServer {
     {
       title: "Check a dependency before installing it",
       description:
-        "Verify that an npm or PyPI package exists, looks legitimate and has no known vulnerabilities. " +
+        "Verify that an npm or PyPI package (and the requested version) exists, looks legitimate and has no known vulnerabilities. " +
         "Call this BEFORE recommending, adding or installing any dependency you have not verified in this " +
         "project, especially names you produced from memory: language models regularly invent plausible " +
         "package names, and attackers register them ('slopsquatting'). Verdicts: malicious, not_found, " +

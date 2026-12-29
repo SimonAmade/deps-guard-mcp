@@ -13,7 +13,7 @@ MCP server that checks whether npm / PyPI dependencies exist, look legitimate an
 1. **Never write an API call from memory.** Before using a package, SDK method or HTTP endpoint you have not used in this repo, check it: `npm view <pkg> version`, read the installed `.d.ts`, or `curl` the endpoint. Record surprises in `NOTES.md`.
 2. **Never add a dependency without running it through this tool's own logic** (exists, maintained, official repo). Runtime deps are kept to the SDK and zod.
 3. **stdout belongs to the MCP protocol.** No `console.log` in server code paths. Use `console.error` for diagnostics.
-4. **A network failure is never "not found".** Only an HTTP 404 from a registry means the package does not exist. Anything else → verdict `unknown`.
+4. **A network failure is never "not found".** Only an HTTP 404 from a registry means the package does not exist. Anything else → verdict `unknown`. A version missing from the registry's own list is `not_found` too; when a spec cannot be judged, draw no conclusion.
 5. **Tests never hit the network.** Every module takes a `fetchFn`; tests pass a fake router (`test/fake-fetch.ts`) with recorded response shapes.
 6. Known API quirks (verified 2026-11-23):
    - OSV `/v1/query` returns `{}` (no `vulns` key) when clean.

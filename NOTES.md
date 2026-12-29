@@ -58,8 +58,26 @@ Lancé sur un vrai `package.json`, un vrai `requirements.txt`, et sur le projet 
 
 ---
 
+## 2026-12-29 — Relecture avant publication
+
+Outil : Claude Code (Opus 5.6).
+
+### 🔴 L'outil laissait passer les versions inventées
+- **Demande :** faire le point, finir ce qui manque, publier.
+- En essayant de vrais appels plutôt que de relancer les tests, `express@99.0.0` et `requests==99.1` sont ressortis `OK`. OSV ne connaît aucune faille à une version qui n'existe pas, et personne ne vérifiait qu'elle était publiée.
+- **Correction :** la version demandée est comparée à la liste du registre. Pour une plage, il faut qu'au moins une version publiée atteigne la borne basse.
+- **Choix :** dans le doute (`||`, `<5`, versions post/dev de PyPI), aucune conclusion. Une fausse alerte ferait désactiver l'outil.
+- Contrôlé sans fausse alerte sur un vrai `package.json` de 25 dépendances et 8 paquets PyPI aux écritures variées (`3.0` pour `3.0.0`, `2.1.0+cu118`, `23.1a1`).
+- **Leçon :** 41 tests verts ne disaient rien du cas que personne n'avait imaginé.
+
+### Le reste
+- Ajout du fichier `LICENSE` (le README annonçait MIT sans le fournir), de l'adresse du dépôt, et contrôle du protocole MCP en vrai (connexion, 2 outils, appels, entrée invalide rejetée).
+- 64 tests.
+
+---
+
 ## À faire
-- [ ] Créer le dépôt GitHub et pousser (installer `gh` ou passer par le site)
+- [x] Créer le dépôt GitHub et pousser
 - [ ] Vérifier que la CI passe sur GitHub (matrice Node 20/22/24)
 - [ ] Brancher le serveur sur Claude Code et lui faire vérifier un vrai projet : noter s'il appelle l'outil spontanément
 - [ ] Lire les lockfiles pour vérifier la version réellement installée

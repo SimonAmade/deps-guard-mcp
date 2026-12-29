@@ -5,7 +5,7 @@ import { lookupPypi } from "./registries/pypi.js";
 import type { RegistryInfo } from "./registries/types.js";
 import { findTyposquat } from "./typosquat.js";
 import type { FetchFn, PackageQuery, PackageReport, Severity, Signal, Verdict } from "./types.js";
-import { resolveVersion } from "./version.js";
+import { resolveVersion, versionExists } from "./version.js";
 
 export interface AnalyzeDeps {
   fetchFn: FetchFn;
@@ -99,6 +99,16 @@ export async function analyzePackage(q: PackageQuery, deps: AnalyzeDeps): Promis
     );
   }
 
+  if (!versionExists(q.ecosystem, q.versionSpec, resolution, info.versions)) {
+    add(
+      "version_not_found",
+      "critical",
+      `No published version of "${info.name}" matches "${q.versionSpec}"` +
+        (info.latestVersion ? ` (latest is ${info.latestVersion}).` : ".") +
+        " The version may be hallucinated.",
+    );
+  }
+
   // 3. Known vulnerabilities / malicious reports (OSV)
   const version = resolution.kind === "latest" ? info.latestVersion : resolution.version;
   if (version) {
@@ -124,9 +134,10 @@ export async function analyzePackage(q: PackageQuery, deps: AnalyzeDeps): Promis
   return report;
 }
 
-/** Priority: malicious > suspicious > vulnerable > warning > ok. (not_found/unknown are set earlier.) */
+/** Priority: malicious > not_found > suspicious > vulnerable > warning > ok. (Missing packages and "unknown" are set earlier.) */
 export function computeVerdict(signals: Signal[]): Verdict {
   if (signals.some((s) => s.code === "known_malicious")) return "malicious";
+  if (signals.some((s) => s.code === "version_not_found")) return "not_found";
   if (signals.some((s) => SUPPLY_CHAIN_CODES.has(s.code) && SEVERITY_RANK[s.severity] >= SEVERITY_RANK.high)) {
     return "suspicious";
   }

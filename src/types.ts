@@ -5,7 +5,7 @@ export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type Verdict =
   /** OSV lists this package as a known malicious package (MAL-* advisory). */
   | "malicious"
-  /** Registry answered 404: the package does not exist. Classic LLM hallucination. */
+  /** The package (registry 404) or the requested version does not exist. Classic LLM hallucination. */
   | "not_found"
   /** Exists, but supply-chain red flags (typosquat, brand-new, no usage...). */
   | "suspicious"

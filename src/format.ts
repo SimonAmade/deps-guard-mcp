@@ -3,7 +3,7 @@ import type { PackageReport, Verdict } from "./types.js";
 
 const ADVICE: Record<Verdict, string> = {
   malicious: "DO NOT INSTALL. Known malicious package.",
-  not_found: "DO NOT INSTALL. Package does not exist (likely hallucinated).",
+  not_found: "DO NOT INSTALL. Package or version does not exist (likely hallucinated).",
   suspicious: "Ask a human to verify before installing.",
   vulnerable: "Use a patched version.",
   warning: "Usable, but review the notes.",
