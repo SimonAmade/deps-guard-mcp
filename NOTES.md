@@ -70,6 +70,12 @@ Outil : Claude Code (Opus 5.6).
 - Contrôlé sans fausse alerte sur un vrai `package.json` de 25 dépendances et 8 paquets PyPI aux écritures variées (`3.0` pour `3.0.0`, `2.1.0+cu118`, `23.1a1`).
 - **Leçon :** 41 tests verts ne disaient rien du cas que personne n'avait imaginé.
 
+### 🔴 La CI a échoué dès le premier envoi
+- `npm ci` refusait le `package-lock.json` : `Missing: @emnapi/core` et `@emnapi/runtime`, deux dépendances optionnelles.
+- Le fichier avait été généré sous Windows avec npm 11.6.2, qui les oubliait et acceptait quand même son propre fichier. Reproduit avec les dernières versions de npm 10, 11 et 12, donc toute personne clonant le projet était touchée.
+- **Correction :** fichier régénéré avec npm 11.21, contrôlé avec les trois versions.
+- **Leçon :** « ça s'installe chez moi » ne prouve rien. Il faut une installation neuve, ailleurs.
+
 ### Le reste
 - Ajout du fichier `LICENSE` (le README annonçait MIT sans le fournir), de l'adresse du dépôt, et contrôle du protocole MCP en vrai (connexion, 2 outils, appels, entrée invalide rejetée).
 - 64 tests.
@@ -78,6 +84,6 @@ Outil : Claude Code (Opus 5.6).
 
 ## À faire
 - [x] Créer le dépôt GitHub et pousser
-- [ ] Vérifier que la CI passe sur GitHub (matrice Node 20/22/24)
+- [x] Vérifier que la CI passe sur GitHub (matrice Node 20/22/24)
 - [ ] Brancher le serveur sur Claude Code et lui faire vérifier un vrai projet : noter s'il appelle l'outil spontanément
 - [ ] Lire les lockfiles pour vérifier la version réellement installée
